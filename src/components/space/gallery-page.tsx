@@ -10,12 +10,12 @@ import { SpaceShell } from "@/components/space/space-shell";
 export function GalleryPage() {
   const { state } = useSpaceState();
   const images = state.memories
-    .filter((memory) => memory.status === "active" && memory.imageDataUrl)
+    .filter((memory) => memory.status === "active" && memory.imageUrl)
     .map((memory) => ({
       id: memory.id,
       title: memory.title,
       date: memory.memoryDate,
-      imageDataUrl: memory.imageDataUrl,
+      imageUrl: memory.imageUrl as string,
     }));
 
   return (
@@ -29,7 +29,7 @@ export function GalleryPage() {
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={image.imageDataUrl}
+                src={image.imageUrl}
                 alt=""
                 className="aspect-square w-full object-cover"
               />

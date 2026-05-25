@@ -8,7 +8,7 @@ import { SpaceCard } from "@/components/space/space-card";
 import { SpaceShell } from "@/components/space/space-shell";
 
 export function DatesPage() {
-  const { state, actions } = useSpaceState();
+  const { state, actions, isPending, errorMessage } = useSpaceState();
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [repeatYearly, setRepeatYearly] = useState(false);
@@ -18,14 +18,14 @@ export function DatesPage() {
     .map((item) => ({ ...item, days: daysUntil(item.date, item.repeatYearly) }))
     .sort((a, b) => a.days - b.days);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!title.trim() || !date) {
       return;
     }
 
-    actions.addDate(title.trim(), date, repeatYearly);
+    await actions.addDate(title.trim(), date, repeatYearly);
     setTitle("");
     setRepeatYearly(false);
   }
@@ -59,10 +59,18 @@ export function DatesPage() {
             />
             每年都提醒
           </label>
-          <button className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-primary px-5 text-sm font-medium text-primary-foreground">
+          <button
+            disabled={isPending}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-primary px-5 text-sm font-medium text-primary-foreground disabled:opacity-60"
+          >
             <Plus className="size-4" aria-hidden="true" />
-            加进小日子
+            {isPending ? "正在加..." : "加进小日子"}
           </button>
+          {errorMessage ? (
+            <p className="rounded-2xl bg-accent/70 p-3 text-sm leading-6 text-primary">
+              {errorMessage}
+            </p>
+          ) : null}
         </form>
       </SpaceCard>
 

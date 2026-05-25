@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Heart, MessageCircleHeart } from "lucide-react";
 import { confessionCopy } from "@/features/confession/confession-content";
 import {
-  setAcceptedState,
-  setAnswerInPersonState,
-} from "@/features/confession/confession-state";
+  acceptConfessionAction,
+  answerInPersonAction,
+} from "@/features/confession/confession-actions";
 import { loveRoute } from "@/lib/routes";
 import { JourneyKicker } from "@/components/ui/journey-kicker";
 import { PageContainer } from "@/components/ui/page-container";
@@ -24,23 +24,30 @@ export function ConfessionSection({ slug }: ConfessionSectionProps) {
   const [pendingChoice, setPendingChoice] = useState<"accepted" | "answer" | null>(
     null,
   );
+  const [errorMessage, setErrorMessage] = useState("");
+  const [, startTransition] = useTransition();
 
   function saveChoice(choice: "accepted" | "answer") {
     setPendingChoice(choice);
+    setErrorMessage("");
 
-    if (choice === "accepted") {
-      setAcceptedState(slug);
-    } else {
-      setAnswerInPersonState(slug);
-    }
-
-    window.setTimeout(() => {
-      router.push(
-        choice === "accepted"
-          ? loveRoute(slug, "accepted")
-          : loveRoute(slug, "answer-in-person"),
-      );
-    }, 520);
+    startTransition(async () => {
+      try {
+        if (choice === "accepted") {
+          await acceptConfessionAction(slug);
+          router.push(loveRoute(slug, "accepted"));
+        } else {
+          await answerInPersonAction(slug);
+          router.push(loveRoute(slug, "answer-in-person"));
+        }
+      } catch (error) {
+        console.error(error);
+        setErrorMessage(
+          "刚刚没有保存成功，但这句话还是算数。可以再按一次。",
+        );
+        setPendingChoice(null);
+      }
+    });
   }
 
   return (
@@ -62,6 +69,12 @@ export function ConfessionSection({ slug }: ConfessionSectionProps) {
             {pendingChoice ? (
               <p className="mt-7 rounded-2xl bg-muted/60 p-4 text-center text-sm text-muted-foreground">
                 {confessionCopy.savingText}
+              </p>
+            ) : null}
+
+            {errorMessage ? (
+              <p className="mt-5 rounded-2xl bg-accent/70 p-4 text-center text-sm leading-7 text-primary">
+                {errorMessage}
               </p>
             ) : null}
 

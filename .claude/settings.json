@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git -C \"c:/Users/User/Desktop/Code/personal/ryan-ky-space\" remote -v)",
+      "Bash(git rm *)"
+    ]
+  }
+}

@@ -1,16 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, MapPin } from "lucide-react";
 import {
   memoryMapCopy,
   type MemoryStop,
 } from "@/features/confession/confession-content";
-import {
-  getMemoryPointPhotos,
-  type MemoryPointPhotoMap,
-} from "@/features/confession/memory-point-photos";
+import type { MemoryPointPhotoMap } from "@/features/confession/memory-point-photos";
 import { loveRoute } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { JourneyKicker } from "@/components/ui/journey-kicker";
@@ -22,15 +19,11 @@ import { SoftCard } from "@/components/ui/soft-card";
 type MemoryMapSectionProps = {
   slug: string;
   stops: MemoryStop[];
+  photos: MemoryPointPhotoMap;
 };
 
-export function MemoryMapSection({ slug, stops }: MemoryMapSectionProps) {
+export function MemoryMapSection({ slug, stops, photos }: MemoryMapSectionProps) {
   const [openStopId, setOpenStopId] = useState(stops[0]?.id);
-  const [photos, setPhotos] = useState<MemoryPointPhotoMap>({});
-
-  useEffect(() => {
-    setPhotos(getMemoryPointPhotos());
-  }, []);
 
   return (
     <SoftBackground>

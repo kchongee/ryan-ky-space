@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
@@ -21,10 +21,7 @@ import {
   replayFinalCopy,
   replayIntroCopy,
 } from "@/features/confession/confession-content";
-import {
-  getMemoryPointPhotos,
-  type MemoryPointPhotoMap,
-} from "@/features/confession/memory-point-photos";
+import type { MemoryPointPhotoMap } from "@/features/confession/memory-point-photos";
 import { loveRoute } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { JourneyKicker } from "@/components/ui/journey-kicker";
@@ -35,15 +32,11 @@ import { SoftCard } from "@/components/ui/soft-card";
 
 type ConfessionReplayPageProps = {
   slug: string;
+  photos: MemoryPointPhotoMap;
 };
 
-export function ConfessionReplayPage({ slug }: ConfessionReplayPageProps) {
+export function ConfessionReplayPage({ slug, photos }: ConfessionReplayPageProps) {
   const [started, setStarted] = useState(false);
-  const [photos, setPhotos] = useState<MemoryPointPhotoMap>({});
-
-  useEffect(() => {
-    setPhotos(getMemoryPointPhotos());
-  }, []);
 
   if (!started) {
     return (

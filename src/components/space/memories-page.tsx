@@ -9,14 +9,16 @@ import { SpaceCard } from "@/components/space/space-card";
 import { SpaceShell } from "@/components/space/space-shell";
 
 export function MemoriesPage() {
-  const { state, actions } = useSpaceState();
+  const { state, actions, isPending, errorMessage } = useSpaceState();
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [memoryDate, setMemoryDate] = useState(new Date().toISOString().slice(0, 10));
   const [location, setLocation] = useState("");
   const [mood, setMood] = useState("");
-  const [imageDataUrl, setImageDataUrl] = useState<string | undefined>();
+  const [imageFile, setImageFile] = useState<File | undefined>();
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | undefined>();
   const [imageStatus, setImageStatus] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const activeMemories = state.memories.filter((memory) => memory.status === "active");
 
@@ -24,7 +26,8 @@ export function MemoriesPage() {
     const file = event.target.files?.[0];
 
     if (!file) {
-      setImageDataUrl(undefined);
+      setImageFile(undefined);
+      setImagePreviewUrl(undefined);
       setImageStatus("");
       return;
     }
@@ -37,40 +40,51 @@ export function MemoriesPage() {
         quality: 0.78,
         targetBytes: 650 * 1024,
       });
-      setImageDataUrl(compressed.dataUrl);
+      const compressedFile = new File([compressed.blob], file.name, {
+        type: compressed.blob.type,
+      });
+      setImageFile(compressedFile);
+      setImagePreviewUrl(compressed.dataUrl);
       setImageStatus(
         `已压缩成 ${formatBytes(compressed.sizeBytes)}，尺寸 ${compressed.width}×${compressed.height}`,
       );
     } catch (error) {
-      setImageDataUrl(undefined);
+      setImageFile(undefined);
+      setImagePreviewUrl(undefined);
       setImageStatus(error instanceof Error ? error.message : "图片压缩失败，请换一张试试。");
     } finally {
       event.target.value = "";
     }
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!title.trim()) {
+    if (!title.trim() || isSubmitting) {
       return;
     }
 
-    actions.addMemory({
-      title: title.trim(),
-      content: content.trim(),
-      memoryDate,
-      location: location.trim(),
-      mood: mood.trim(),
-      imageDataUrl,
-    });
+    setIsSubmitting(true);
+    try {
+      await actions.addMemory({
+        title: title.trim(),
+        content: content.trim(),
+        memoryDate,
+        location: location.trim(),
+        mood: mood.trim(),
+        imageFile,
+      });
 
-    setTitle("");
-    setContent("");
-    setLocation("");
-    setMood("");
-    setImageDataUrl(undefined);
-    setImageStatus("");
+      setTitle("");
+      setContent("");
+      setLocation("");
+      setMood("");
+      setImageFile(undefined);
+      setImagePreviewUrl(undefined);
+      setImageStatus("");
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -119,16 +133,24 @@ export function MemoriesPage() {
             加一张照片
             <input type="file" accept="image/*" onChange={handleImage} className="sr-only" />
           </label>
-          {imageDataUrl ? (
+          {imagePreviewUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={imageDataUrl} alt="" className="max-h-56 rounded-3xl object-cover" />
+            <img src={imagePreviewUrl} alt="" className="max-h-56 rounded-3xl object-cover" />
           ) : null}
           {imageStatus ? (
             <p className="text-sm leading-6 text-muted-foreground">{imageStatus}</p>
           ) : null}
-          <button className="min-h-11 rounded-2xl bg-primary px-5 text-sm font-medium text-primary-foreground">
-            保存新的甜蜜证据
+          <button
+            disabled={isSubmitting || isPending}
+            className="min-h-11 rounded-2xl bg-primary px-5 text-sm font-medium text-primary-foreground disabled:opacity-60"
+          >
+            {isSubmitting ? "正在保存..." : "保存新的甜蜜证据"}
           </button>
+          {errorMessage ? (
+            <p className="rounded-2xl bg-accent/70 p-3 text-sm leading-6 text-primary">
+              {errorMessage}
+            </p>
+          ) : null}
         </form>
       </SpaceCard>
 
@@ -136,10 +158,10 @@ export function MemoriesPage() {
         {activeMemories.length ? (
           activeMemories.map((memory) => (
             <SpaceCard key={memory.id}>
-              {memory.imageDataUrl ? (
+              {memory.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={memory.imageDataUrl}
+                  src={memory.imageUrl}
                   alt=""
                   className="mb-4 aspect-[4/3] w-full rounded-3xl object-cover"
                 />
@@ -178,7 +200,7 @@ export function MemoriesPage() {
               <div className="mt-4 flex flex-wrap gap-2 text-sm text-muted-foreground">
                 {memory.location ? <span className="rounded-full bg-muted px-3 py-1">{memory.location}</span> : null}
                 {memory.mood ? <span className="rounded-full bg-accent px-3 py-1 text-primary">{memory.mood}</span> : null}
-                {memory.imageDataUrl ? (
+                {memory.imageUrl ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-secondary/20 px-3 py-1 text-secondary-foreground">
                     <Camera className="size-3" aria-hidden="true" />
                     有照片

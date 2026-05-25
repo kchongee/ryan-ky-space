@@ -1,7 +1,8 @@
 "use client";
 
-import { ChangeEvent, useEffect, useState } from "react";
+import { ChangeEvent, useEffect, useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Camera,
   Check,
@@ -15,34 +16,37 @@ import {
 import QRCode from "qrcode";
 import { memoryStops } from "@/features/confession/confession-content";
 import {
-  resetConfessionState,
-  setAcceptedState,
-  setPausedState,
-} from "@/features/confession/confession-state";
+  resetCoupleAction,
+  setCoupleStatusAction,
+  acceptConfessionAction,
+} from "@/features/confession/confession-actions";
 import {
-  getMemoryPointPhotos,
-  removeMemoryPointPhoto,
-  setMemoryPointPhoto,
-  type MemoryPointPhotoMap,
-} from "@/features/confession/memory-point-photos";
+  removeMemoryPointPhotoAction,
+  resetSpaceAction,
+  setMemoryPointPhotoAction,
+} from "@/features/space/space-actions";
 import { compressImageFile, formatBytes } from "@/lib/image-compression";
 import { DEFAULT_PRIVATE_SLUG, loveRoute } from "@/lib/routes";
-import { useSpaceState } from "@/features/space/space-state";
 import { SpaceCard } from "@/components/space/space-card";
 import { SoftBackground } from "@/components/ui/soft-background";
 
-export function SettingsPage() {
-  const { actions } = useSpaceState();
-  const [memoryPointPhotos, setMemoryPointPhotos] = useState<MemoryPointPhotoMap>({});
+export type MemoryPointPhotoMap = Record<string, string>;
+
+type SettingsPageProps = {
+  memoryPointPhotos: MemoryPointPhotoMap;
+};
+
+export function SettingsPage({ memoryPointPhotos }: SettingsPageProps) {
+  const router = useRouter();
   const [photoStatus, setPhotoStatus] = useState<Record<string, string>>({});
   const [activeTab, setActiveTab] = useState<"confession" | "space">("confession");
   const [privateLink, setPrivateLink] = useState("");
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState("");
   const [linkCopied, setLinkCopied] = useState(false);
+  const [isBusy, startTransition] = useTransition();
+  const [errorMessage, setErrorMessage] = useState("");
 
   useEffect(() => {
-    setMemoryPointPhotos(getMemoryPointPhotos());
-
     const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "");
     const baseUrl = configuredSiteUrl || window.location.origin;
     const link = `${baseUrl}${loveRoute(DEFAULT_PRIVATE_SLUG)}`;
@@ -59,17 +63,28 @@ export function SettingsPage() {
     }).then(setQrCodeDataUrl);
   }, []);
 
+  function runAction(fn: () => Promise<unknown>) {
+    setErrorMessage("");
+    startTransition(async () => {
+      try {
+        await fn();
+        router.refresh();
+      } catch (error) {
+        console.error(error);
+        setErrorMessage(
+          error instanceof Error ? error.message : "操作没成功，请再试一次。",
+        );
+      }
+    });
+  }
+
   async function handleMemoryPointPhoto(stopId: string, event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-
     if (!file) {
       return;
     }
 
-    setPhotoStatus((current) => ({
-      ...current,
-      [stopId]: "正在压缩照片...",
-    }));
+    setPhotoStatus((current) => ({ ...current, [stopId]: "正在压缩照片..." }));
 
     try {
       const compressed = await compressImageFile(file, {
@@ -77,16 +92,26 @@ export function SettingsPage() {
         quality: 0.78,
         targetBytes: 650 * 1024,
       });
-      const next = setMemoryPointPhoto(stopId, compressed.dataUrl);
-      setMemoryPointPhotos(next);
+
       setPhotoStatus((current) => ({
         ...current,
-        [stopId]: `已压缩成 ${formatBytes(compressed.sizeBytes)}，尺寸 ${compressed.width}×${compressed.height}`,
+        [stopId]: `已压缩成 ${formatBytes(compressed.sizeBytes)}，正在上传...`,
+      }));
+
+      const compressedFile = new File([compressed.blob], file.name, {
+        type: compressed.blob.type,
+      });
+
+      await setMemoryPointPhotoAction(DEFAULT_PRIVATE_SLUG, stopId, compressedFile);
+      router.refresh();
+      setPhotoStatus((current) => ({
+        ...current,
+        [stopId]: `已上传 ${formatBytes(compressed.sizeBytes)}，尺寸 ${compressed.width}×${compressed.height}`,
       }));
     } catch (error) {
       setPhotoStatus((current) => ({
         ...current,
-        [stopId]: error instanceof Error ? error.message : "图片压缩失败，请换一张试试。",
+        [stopId]: error instanceof Error ? error.message : "图片上传失败，请换一张试试。",
       }));
     } finally {
       event.target.value = "";
@@ -97,7 +122,6 @@ export function SettingsPage() {
     if (!privateLink) {
       return;
     }
-
     await navigator.clipboard.writeText(privateLink);
     setLinkCopied(true);
     window.setTimeout(() => setLinkCopied(false), 1600);
@@ -107,7 +131,6 @@ export function SettingsPage() {
     if (!qrCodeDataUrl) {
       return;
     }
-
     const link = document.createElement("a");
     link.href = qrCodeDataUrl;
     link.download = "from-maybe-to-us-qr.png";
@@ -123,7 +146,7 @@ export function SettingsPage() {
             <div>
               <h1 className="text-3xl font-semibold leading-tight">后台设置</h1>
               <p className="mt-3 text-[15px] leading-7 text-muted-foreground">
-                小空间给两个人一起用；这里负责告白状态、照片和本地测试资料。
+                小空间给两个人一起用；这里负责告白状态、照片和服务端资料。
               </p>
             </div>
             <Link
@@ -133,6 +156,11 @@ export function SettingsPage() {
               回到小空间
             </Link>
           </div>
+          {errorMessage ? (
+            <p className="mt-4 rounded-2xl bg-accent/70 p-3 text-sm leading-6 text-primary">
+              {errorMessage}
+            </p>
+          ) : null}
         </header>
 
         <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
@@ -172,7 +200,7 @@ export function SettingsPage() {
                   {privateLink || loveRoute(DEFAULT_PRIVATE_SLUG)}
                 </p>
                 <p className="mt-4 text-sm leading-6 text-muted-foreground">
-                  目前使用 private slug + noindex。正式上线前再接 Supabase RLS 和 owner 权限。
+                  目前使用 private slug + noindex + Supabase service-role 后端。RLS 已开启。
                 </p>
                 {qrCodeDataUrl ? (
                   <div className="mt-5 rounded-3xl border border-border/80 bg-white/75 p-4">
@@ -227,11 +255,14 @@ export function SettingsPage() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => {
-                    setAcceptedState(DEFAULT_PRIVATE_SLUG);
-                    window.location.href = loveRoute(DEFAULT_PRIVATE_SLUG);
-                  }}
-                  className="mt-5 min-h-11 w-full rounded-2xl bg-primary px-4 text-sm font-medium text-primary-foreground"
+                  disabled={isBusy}
+                  onClick={() =>
+                    runAction(async () => {
+                      await acceptConfessionAction(DEFAULT_PRIVATE_SLUG);
+                      window.location.href = loveRoute(DEFAULT_PRIVATE_SLUG);
+                    })
+                  }
+                  className="mt-5 min-h-11 w-full rounded-2xl bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-60"
                 >
                   把这里升级成我们的小空间
                 </button>
@@ -243,28 +274,34 @@ export function SettingsPage() {
                 </div>
                 <h2 className="text-xl font-semibold">告白流程测试</h2>
                 <p className="mt-3 text-[15px] leading-7 text-muted-foreground">
-                  这些按钮只影响这个浏览器的 localStorage，方便你重复测试告白状态。
+                  这些按钮会真正改后端 DB 状态。生产上只你能看到。
                 </p>
                 <div className="mt-5 grid gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      resetConfessionState(DEFAULT_PRIVATE_SLUG);
-                      window.location.href = loveRoute(DEFAULT_PRIVATE_SLUG);
-                    }}
-                    className="min-h-11 rounded-2xl border border-border bg-white/70 px-4 text-sm font-medium"
+                    disabled={isBusy}
+                    onClick={() =>
+                      runAction(async () => {
+                        await resetCoupleAction(DEFAULT_PRIVATE_SLUG);
+                        window.location.href = loveRoute(DEFAULT_PRIVATE_SLUG);
+                      })
+                    }
+                    className="min-h-11 rounded-2xl border border-border bg-white/70 px-4 text-sm font-medium disabled:opacity-60"
                   >
-                    重置成第一次打开
+                    重置成第一次打开（pending）
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setPausedState(DEFAULT_PRIVATE_SLUG);
-                      window.location.href = loveRoute(DEFAULT_PRIVATE_SLUG);
-                    }}
-                    className="min-h-11 rounded-2xl border border-border bg-white/70 px-4 text-sm font-medium"
+                    disabled={isBusy}
+                    onClick={() =>
+                      runAction(async () => {
+                        await setCoupleStatusAction(DEFAULT_PRIVATE_SLUG, "paused");
+                        window.location.href = loveRoute(DEFAULT_PRIVATE_SLUG);
+                      })
+                    }
+                    className="min-h-11 rounded-2xl border border-border bg-white/70 px-4 text-sm font-medium disabled:opacity-60"
                   >
-                    测试暂停页面
+                    测试暂停页面（paused）
                   </button>
                 </div>
               </SpaceCard>
@@ -296,16 +333,21 @@ export function SettingsPage() {
                         {photo ? (
                           <button
                             type="button"
-                            onClick={() => {
-                              const next = removeMemoryPointPhoto(stop.id);
-                              setMemoryPointPhotos(next);
-                              setPhotoStatus((current) => ({
-                                ...current,
-                                [stop.id]: "照片已移除。",
-                              }));
-                            }}
+                            disabled={isBusy}
+                            onClick={() =>
+                              runAction(async () => {
+                                await removeMemoryPointPhotoAction(
+                                  DEFAULT_PRIVATE_SLUG,
+                                  stop.id,
+                                );
+                                setPhotoStatus((current) => ({
+                                  ...current,
+                                  [stop.id]: "照片已移除。",
+                                }));
+                              })
+                            }
                             aria-label="移除照片"
-                            className="flex size-10 shrink-0 items-center justify-center rounded-2xl border border-border bg-white text-muted-foreground"
+                            className="flex size-10 shrink-0 items-center justify-center rounded-2xl border border-border bg-white text-muted-foreground disabled:opacity-60"
                           >
                             <Trash2 className="size-4" aria-hidden="true" />
                           </button>
@@ -347,12 +389,19 @@ export function SettingsPage() {
               </div>
               <h2 className="text-xl font-semibold">小空间资料</h2>
               <p className="mt-3 text-[15px] leading-7 text-muted-foreground">
-                这里管理 shared app 的本地资料。正式上线后，这里应该只给 owner 或双方都同意的设置。
+                这里清空 shared app 的甜蜜证据、wishlist、纸条、小日子，包括照片。
+                操作后无法撤销。
               </p>
               <button
                 type="button"
-                onClick={() => actions.resetSpace()}
-                className="mt-5 min-h-11 w-full rounded-2xl bg-primary px-4 text-sm font-medium text-primary-foreground"
+                disabled={isBusy}
+                onClick={() => {
+                  if (!window.confirm("真的要清空小空间所有内容吗？这个动作没法撤销。")) {
+                    return;
+                  }
+                  runAction(() => resetSpaceAction(DEFAULT_PRIVATE_SLUG));
+                }}
+                className="mt-5 min-h-11 w-full rounded-2xl bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-60"
               >
                 重置小空间资料
               </button>
@@ -361,8 +410,8 @@ export function SettingsPage() {
             <SpaceCard>
               <h2 className="text-xl font-semibold">权限说明</h2>
               <p className="mt-3 text-[15px] leading-7 text-muted-foreground">
-                `/space` 是两个人都可以访问和新增内容的地方；`/admin` 是你管理告白状态、照片和测试资料的地方。
-                等接 Supabase 后，会用 owner role 保护这里。
+                `/space` 是两个人都可以访问和新增内容的地方；`/admin` 这里你才能进，
+                控制告白状态、记忆点照片和清空数据。所有写入都走 Supabase service-role server actions。
               </p>
             </SpaceCard>
           </div>

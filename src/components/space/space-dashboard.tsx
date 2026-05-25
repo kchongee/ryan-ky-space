@@ -1,24 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarHeart, Heart, ListChecks, MessageCircleHeart, Plus } from "lucide-react";
-import { DEFAULT_PRIVATE_SLUG } from "@/lib/routes";
-import {
-  getConfessionState,
-  type ConfessionLocalState,
-} from "@/features/confession/confession-state";
+import type { ConfessionLocalState } from "@/features/confession/confession-state";
 import { daysSince, daysUntil, useSpaceState } from "@/features/space/space-state";
 import { SpaceCard } from "@/components/space/space-card";
 import { SpaceShell } from "@/components/space/space-shell";
 
-export function SpaceDashboard() {
-  const { state } = useSpaceState();
-  const [confessionState, setConfessionState] = useState<ConfessionLocalState>();
+type SpaceDashboardProps = {
+  confessionState: ConfessionLocalState;
+};
 
-  useEffect(() => {
-    setConfessionState(getConfessionState(DEFAULT_PRIVATE_SLUG));
-  }, []);
+export function SpaceDashboard({ confessionState }: SpaceDashboardProps) {
+  const { state } = useSpaceState();
 
   const activeMemories = state.memories.filter((memory) => memory.status === "active");
   const activeWishes = state.wishlist.filter((wish) => wish.status === "active");
@@ -46,7 +40,7 @@ export function SpaceDashboard() {
           </div>
           <p className="text-sm text-muted-foreground">在一起</p>
           <p className="mt-1 text-3xl font-semibold">
-            第 {daysSince(confessionState?.relationshipStartDate)} 天
+            第 {daysSince(confessionState.relationshipStartDate)} 天
           </p>
         </SpaceCard>
         <SpaceCard>

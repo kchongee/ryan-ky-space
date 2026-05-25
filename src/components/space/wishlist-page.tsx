@@ -14,21 +14,21 @@ const tabs: Array<{ status: WishStatus; label: string }> = [
 ];
 
 export function WishlistPage() {
-  const { state, actions } = useSpaceState();
+  const { state, actions, isPending, errorMessage } = useSpaceState();
   const [activeTab, setActiveTab] = useState<WishStatus>("active");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
 
   const items = state.wishlist.filter((wish) => wish.status === activeTab);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!title.trim()) {
       return;
     }
 
-    actions.addWish(title.trim(), description.trim());
+    await actions.addWish(title.trim(), description.trim());
     setTitle("");
     setDescription("");
     setActiveTab("active");
@@ -55,10 +55,18 @@ export function WishlistPage() {
             rows={3}
             className="rounded-2xl border border-border bg-white/80 px-4 py-3 outline-none focus:ring-2 focus:ring-ring"
           />
-          <button className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-primary px-5 text-sm font-medium text-primary-foreground">
+          <button
+            disabled={isPending}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-primary px-5 text-sm font-medium text-primary-foreground disabled:opacity-60"
+          >
             <Plus className="size-4" aria-hidden="true" />
-            加进去
+            {isPending ? "正在加进去..." : "加进去"}
           </button>
+          {errorMessage ? (
+            <p className="rounded-2xl bg-accent/70 p-3 text-sm leading-6 text-primary">
+              {errorMessage}
+            </p>
+          ) : null}
         </form>
       </SpaceCard>
 

@@ -8,21 +8,21 @@ import { SpaceCard } from "@/components/space/space-card";
 import { SpaceShell } from "@/components/space/space-shell";
 
 export function NotesPage() {
-  const { state, actions } = useSpaceState();
+  const { state, actions, isPending, errorMessage } = useSpaceState();
   const [content, setContent] = useState("");
 
   const notes = state.notes
     .filter((note) => note.status === "active")
     .sort((a, b) => Number(b.pinned) - Number(a.pinned));
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!content.trim()) {
       return;
     }
 
-    actions.addNote(content.trim());
+    await actions.addNote(content.trim());
     setContent("");
   }
 
@@ -41,9 +41,17 @@ export function NotesPage() {
             rows={4}
             className="rounded-2xl border border-border bg-white/80 px-4 py-3 outline-none focus:ring-2 focus:ring-ring"
           />
-          <button className="min-h-11 rounded-2xl bg-primary px-5 text-sm font-medium text-primary-foreground">
-            偷偷放进去
+          <button
+            disabled={isPending}
+            className="min-h-11 rounded-2xl bg-primary px-5 text-sm font-medium text-primary-foreground disabled:opacity-60"
+          >
+            {isPending ? "正在放进去..." : "偷偷放进去"}
           </button>
+          {errorMessage ? (
+            <p className="rounded-2xl bg-accent/70 p-3 text-sm leading-6 text-primary">
+              {errorMessage}
+            </p>
+          ) : null}
         </form>
       </SpaceCard>
 

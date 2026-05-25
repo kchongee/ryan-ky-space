@@ -24,3 +24,9 @@ pnpm-debug.log*
 # misc
 .DS_Store
 *.pem
+
+# typescript
+*.tsbuildinfo
+
+# claude code
+.claude/settings.local.json
